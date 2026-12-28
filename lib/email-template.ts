@@ -99,9 +99,13 @@ export function formatSalaris(salaris: string | null | undefined): string {
   // → voorafgegaan door "Salaris" zodat het niet als los "In overleg" leest,
   // géén euroteken ervoor. Bv. "in overleg" → "Salaris in overleg".
   if (!/\d/.test(trimmed)) {
+    // "interimtarief op aanvraag" zegt zelf al waar het over gaat.
+    if (/tarief|salaris/i.test(trimmed)) return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
     return `Salaris ${trimmed.charAt(0).toLowerCase() + trimmed.slice(1)}`;
   }
-  return trimmed.startsWith("€") ? trimmed : `€${trimmed}`;
+  // Euroteken vóór het eerste bedrag, tenzij er al een staat: "circa 85.000" → "circa €85.000",
+  // "circa € 95.000 bruto per jaar" blijft ongewijzigd.
+  return trimmed.includes("€") ? trimmed : trimmed.replace(/\d/, "€$&");
 }
 
 /** Naam + leeftijd, bv. "Marcus - 36". Leeftijd is optioneel. */

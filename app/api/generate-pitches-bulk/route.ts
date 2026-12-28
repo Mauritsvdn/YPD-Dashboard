@@ -73,12 +73,12 @@ Per kandidaat geef je exact dit JSON-object terug:
   "regio": "regio of stad zoals vermeld",
   "beschikbaarheid": "beschikbaarheid zoals vermeld (bijv '32 uur' of '24-32 uur per week')",
   "salaris": "maandsalaris als getal (bijv '4500'); of bij een jaarsalaris de K-notatie (bijv '85K'); of de volledige tariefstring bij uurtarief (bijv '62,- excl. BTW per uur'). Staat er geen concreet bedrag maar bijvoorbeeld 'in overleg', 'nader te bepalen' of 'n.t.b.' (ook bij 'tariefindicatie: in overleg'), neem die aanduiding dan letterlijk over (bijv 'in overleg'). Laat dit veld nooit leeg als er enige indicatie staat.",
-  "type": "NN, IN of MB — exact zoals vermeld in het document",
+  "type": "de code tussen haakjes aan het eind van de kopregel (bijv NN, IN, MB of RH) — exact overnemen, nooit vervangen door een andere code",
   "functies": ["gewenste functie 1", "gewenste functie 2"],
   "werkervaring": ["werkervaring bullet 1", "werkervaring bullet 2"],
   "opleidingen": ["opleiding 1", "opleiding 2"],
   "bijzonderheden": "de bijzonderheden tekst zo volledig mogelijk",
-  "categorie": "kies de meest passende uit: ${CATEGORIEEN.join(" | ")}"
+  "categorie": "de rubriekkop waaronder de kandidaat in het document staat, als die in de lijst voorkomt; anders de meest passende. Kies exact één waarde uit deze lijst: ${CATEGORIEEN.map((c) => `'${c}'`).join("; ")}"
 }
 
 Neem elke professional MAAR ÉÉN KEER op — geen dubbele kandidaten, ook niet als iemand meerdere keren in het document voorkomt.

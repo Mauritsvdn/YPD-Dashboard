@@ -24,6 +24,14 @@ export interface CvRequest {
 }
 
 export const CATEGORIEEN = [
+  // Rubrieken uit het document van december 2026
+  "Management en directie",
+  "Finance en ERP",
+  "Interim ondersteuning",
+  "HR",
+  "Sales en partnerships",
+  "Logistiek supply chain en inkoop",
+  // Eerdere rubrieken
   "Finance, Interim | Management | Directie",
   "Techniek",
   "HRM",

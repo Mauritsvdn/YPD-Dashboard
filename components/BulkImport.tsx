@@ -371,13 +371,14 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
                         list={`type-opties-${k.id}`}
                         value={k.type}
                         onChange={(e) => updateKandidaat(k.id, { type: e.target.value })}
-                        placeholder="NN, IN, MB of eigen type"
+                        placeholder="NN, IN, MB, RH of eigen type"
                         className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white"
                       />
                       <datalist id={`type-opties-${k.id}`}>
                         <option value="NN">NN</option>
                         <option value="IN">IN</option>
                         <option value="MB">MB</option>
+                        <option value="RH">RH</option>
                       </datalist>
                     </label>
                   </div>
