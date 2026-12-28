@@ -43,7 +43,7 @@ function CvAanvraagFormulier() {
         body: JSON.stringify({ kandidaat, naam, email, telefoonnummer, bedrijf }),
       });
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Er is iets misgegaan");
       }
       setStatus("klaar");

@@ -20,9 +20,6 @@ export async function GET(request: Request) {
 
 // POST: verwerkt het aanvraagformulier (met telefoonnummer)
 export async function POST(request: Request) {
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
-
   try {
     const body = await request.json();
     const kandidaat: string = body.kandidaat || "";
@@ -48,29 +45,51 @@ export async function POST(request: Request) {
       telefoonnummer,
       bedrijf_naam: bedrijf || null,
     });
-    // Een DB-fout mag de notificatie naar YPD niet blokkeren — wel loggen.
-    if (dbFout) console.error("cv-request opslaan in Supabase mislukt:", dbFout);
 
-    // Notificatie naar YPD intern
-    await resend.emails.send({
+    // Notificatie naar YPD intern. Ook als opslaan mislukt, zodat de aanvraag niet verloren gaat.
+    const notificatieVerstuurd = await verstuurMail({
       from: "YPD Dashboard <noreply@ypd.nl>",
       to: "info@ypd.nl",
-      subject: `📥 CV-aanvraag: ${kandidaat}`,
+      subject: `${dbFout ? "⚠️ NIET OPGESLAGEN – " : "📥 "}CV-aanvraag: ${kandidaat}`,
       html: interneNotificatieHtml(kandidaat, naam, email, telefoonnummer, bedrijf),
     });
 
+    if (dbFout) {
+      console.error("cv-request opslaan in Supabase mislukt:", dbFout);
+      return NextResponse.json(
+        {
+          error: `Uw aanvraag kon niet worden opgeslagen. Probeer het later opnieuw of bel ${TELEFOON}.`,
+        },
+        { status: 500 }
+      );
+    }
+
     // Bevestigingsmail naar de aanvrager
-    await resend.emails.send({
+    const bevestigingVerstuurd = await verstuurMail({
       from: "YPD <noreply@ypd.nl>",
       to: email,
       subject: `Bevestiging: uw CV-aanvraag voor ${kandidaat}`,
       html: bevestigingsMailHtml(kandidaat),
     });
 
-    return NextResponse.json({ ok: true });
+    // De aanvraag staat in het dashboard; een mislukte mail maakt die niet ongedaan.
+    return NextResponse.json({ ok: true, notificatieVerstuurd, bevestigingVerstuurd });
   } catch (err) {
     console.error("cv-request fout:", err);
     return NextResponse.json({ error: "Fout bij verwerken aanvraag" }, { status: 500 });
+  }
+}
+
+/** Resend gooit niet bij een fout, maar geeft `{ error }` terug; dat moet expliciet gelezen worden. */
+async function verstuurMail(mail: { from: string; to: string; subject: string; html: string }): Promise<boolean> {
+  try {
+    const { Resend } = await import("resend");
+    const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send(mail);
+    if (error) console.error(`Mail "${mail.subject}" versturen mislukt:`, error);
+    return !error;
+  } catch (err) {
+    console.error(`Mail "${mail.subject}" versturen mislukt:`, err);
+    return false;
   }
 }
 
