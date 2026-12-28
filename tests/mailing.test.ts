@@ -182,7 +182,8 @@ describe("testmail en productiemail gebruiken identieke HTML", () => {
         try { body = JSON.parse(body); } catch { /* laat als tekst */ }
       }
       calls.push({ url, method, body });
-      const json = url.endsWith("/campaigns") && method === "POST" ? { id: "camp-123" } : url.includes("/campaigns?") ? { campaigns: [] } : [];
+      const json = url.endsWith("/campaigns") && method === "POST" ? { id: "camp-123" } : url.includes("/campaigns?") ? { campaigns: [] }
+        : url.includes("/rest/v1/kandidaten") ? payload.kandidaten.map((k) => ({ id: k.id })) : [];
       return new Response(JSON.stringify(json), { status: 200, headers: { "Content-Type": "application/json" } });
     }) as typeof fetch;
   });

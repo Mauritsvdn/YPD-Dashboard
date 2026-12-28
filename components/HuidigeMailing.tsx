@@ -193,8 +193,14 @@ export default function HuidigeMailing({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kandidaten, maandJaar, mailingTitel, introTekst }),
-      });
-      const data = await res.json();
+      }).catch(() => null);
+      // Geen (leesbaar) antwoord zegt niets over de verzending: die kan gewoon gelukt zijn.
+      const data = await res?.json().catch(() => null);
+      if (!res || !data) {
+        throw new Error(
+          "Geen antwoord van de server: het is onzeker of de mailing is verstuurd. Controleer dit eerst in Mailchimp en ververs de pagina."
+        );
+      }
       if (!res.ok) throw new Error(data.error || "Fout bij versturen");
       setBericht(`✓ Mailing verstuurd! Onderwerp: "${data.onderwerp}"`);
       onVerstuurd();
