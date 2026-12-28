@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { TELEFOON } from "@/lib/contact";
 
 const LOGO_URL = "https://ypd-dashboard.vercel.app/ypd-logo.png";
 
@@ -207,7 +208,7 @@ function bevestigingsMailHtml(kandidaat: string): string {
               <p style="color:#7B3FA0;font-size:13px;font-weight:700;margin:0 0 4px 0;">Heeft u vragen?</p>
               <p style="color:#555;font-size:13px;line-height:1.6;margin:0;">
                 Neem contact op via <a href="mailto:info@ypd.nl" style="color:#7B3FA0;">info@ypd.nl</a>
-                of bel <strong>088 80 10 200</strong>.
+                of bel <strong>${TELEFOON}</strong>.
               </p>
             </td>
           </tr>
@@ -247,7 +248,7 @@ function bevestigingHtml(titel: string, bericht: string): string {
               <p style="color:#555;font-size:15px;line-height:1.7;margin:0 0 28px 0;">${bericht}</p>
               <p style="color:#bbb;font-size:12px;margin:0;">
                 <a href="https://ypd.nl" style="color:#7B3FA0;text-decoration:none;">ypd.nl</a>
-                &nbsp;·&nbsp; 088 80 10 200 &nbsp;·&nbsp; info@ypd.nl
+                &nbsp;·&nbsp; ${TELEFOON} &nbsp;·&nbsp; info@ypd.nl
               </p>
             </td>
           </tr>
@@ -304,7 +305,7 @@ function emailShell(body: string, subLabel: string): string {
           <td style="padding:20px 40px 28px 40px;border-top:1px solid #f5f5f5;text-align:center;">
             <p style="color:#bbb;font-size:11px;margin:0;">
               <a href="https://ypd.nl" style="color:#7B3FA0;text-decoration:none;">ypd.nl</a>
-              &nbsp;·&nbsp; Visserijstraat 3-5, Enschede &nbsp;·&nbsp; 088 80 10 200
+              &nbsp;·&nbsp; Visserijstraat 3-5, Enschede &nbsp;·&nbsp; ${TELEFOON}
             </p>
           </td>
         </tr>

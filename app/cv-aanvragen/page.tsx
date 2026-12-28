@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { TELEFOON } from "@/lib/contact";
 
 const LOGO_URL = "/ypd-logo.png";
 
@@ -82,7 +83,7 @@ function CvAanvraagFormulier() {
                 Een consultant neemt zo spoedig mogelijk contact met u op.
               </p>
               <p className="text-xs text-gray-400 mt-4">
-                Vragen? <a href="mailto:info@ypd.nl" className="text-purple-600 hover:underline">info@ypd.nl</a> · 088 80 10 200
+                Vragen? <a href="mailto:info@ypd.nl" className="text-purple-600 hover:underline">info@ypd.nl</a> · {TELEFOON}
               </p>
             </div>
           ) : (
@@ -174,7 +175,7 @@ function CvAanvraagFormulier() {
 
               <p className="text-xs text-gray-400 text-center mt-5">
                 <a href="https://ypd.nl" className="text-purple-600 hover:underline">ypd.nl</a>
-                {" · "}088 80 10 200{" · "}
+                {" · "}{TELEFOON}{" · "}
                 <a href="mailto:info@ypd.nl" className="text-purple-600 hover:underline">info@ypd.nl</a>
               </p>
             </>
