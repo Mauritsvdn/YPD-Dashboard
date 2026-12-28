@@ -219,7 +219,7 @@ export function generateMailchimpHtml(
                 // Normale spaties (geen &nbsp;) zodat deze metaregel op smalle schermen netjes
                 // afbreekt i.p.v. de mail horizontaal op te rekken; · blijft aan het vorige woord vast.
                 `<p class="y-meta">` +
-                  `${k.regio}&nbsp;· ${k.beschikbaarheid}&nbsp;· <span class="y-salary">${salarisDisplay}</span> <span class="y-type">(${k.type})</span>` +
+                  `${[k.regio, k.beschikbaarheid].filter((deel) => deel?.trim()).map((deel) => `${deel}&nbsp;· `).join("")}<span class="y-salary">${salarisDisplay}</span> <span class="y-type">(${k.type})</span>` +
                 `</p>` +
               `</td></tr>` +
               tweeKolommen +

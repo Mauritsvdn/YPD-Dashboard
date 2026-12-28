@@ -71,8 +71,8 @@ Per kandidaat geef je exact dit JSON-object terug:
   "neepnaam": "de naam exact zoals in het document — 1-op-1 overnemen. De recruiter heeft de fictieve naam al ingevuld, dus verzin zelf GEEN nieuwe naam en vervang de opgegeven naam niet",
   "leeftijd": "VERPLICHT overnemen als leeftijd in hele jaren als getal (bijv '36'). Zoek actief naar leeftijd, 'jaar', geboortedatum, geboortejaar of datum van geboorte. Als alleen een geboortedatum staat, bereken de leeftijd in hele jaren op basis van vandaag. Alleen lege string als er echt geen leeftijd of geboortedatum in het profiel staat.",
   "regio": "regio of stad zoals vermeld",
-  "beschikbaarheid": "beschikbaarheid zoals vermeld (bijv '32 uur' of '24-32 uur per week')",
-  "salaris": "maandsalaris als getal (bijv '4500'); of bij een jaarsalaris de K-notatie (bijv '85K'); of de volledige tariefstring bij uurtarief (bijv '62,- excl. BTW per uur'). Staat er geen concreet bedrag maar bijvoorbeeld 'in overleg', 'nader te bepalen' of 'n.t.b.' (ook bij 'tariefindicatie: in overleg'), neem die aanduiding dan letterlijk over (bijv 'in overleg'). Laat dit veld nooit leeg als er enige indicatie staat.",
+  "beschikbaarheid": "alle vermelde beschikbaarheid, gescheiden door een komma (bijv '32 uur', '24-32 uur per week' of '16–20 uur, per direct'). Zet hier NOOIT salaris of tarief neer. Staat er geen beschikbaarheid, geef dan een lege string.",
+  "salaris": "een kaal maandsalaris zonder toevoegingen als getal (bijv '4500'); een kaal jaarsalaris in K-notatie (bijv '85K'); staat er een toevoeging bij zoals 'circa', '13e maand', 'op basis van 40 uur', 'inclusief vakantiegeld' of 'bespreekbaar', neem dan de volledige tekst letterlijk over, zonder het woord 'salarisindicatie' (bijv 'circa € 85.000 bruto per jaar'); of de volledige tariefstring bij uurtarief (bijv '62,- excl. BTW per uur'). Staat er geen concreet bedrag maar bijvoorbeeld 'in overleg', 'nader te bepalen' of 'n.t.b.' (ook bij 'tariefindicatie: in overleg'), neem die aanduiding dan letterlijk over (bijv 'in overleg'). Laat dit veld nooit leeg als er enige indicatie staat.",
   "type": "de code tussen haakjes aan het eind van de kopregel (bijv NN, IN, MB of RH) — exact overnemen, nooit vervangen door een andere code",
   "functies": ["gewenste functie 1", "gewenste functie 2"],
   "werkervaring": ["werkervaring bullet 1", "werkervaring bullet 2"],
@@ -82,6 +82,8 @@ Per kandidaat geef je exact dit JSON-object terug:
 }
 
 Neem elke professional MAAR ÉÉN KEER op — geen dubbele kandidaten, ook niet als iemand meerdere keren in het document voorkomt.
+
+Staat er 'beschikbaarheid en salarisindicatie op aanvraag', vul dan bij beschikbaarheid én bij salaris alleen 'op aanvraag' in.
 
 Belangrijk voor leeftijd: controleer per kandidaat expliciet of er een leeftijd of geboortedatum in de profieltekst staat. Laat leeftijd nooit leeg wanneer die informatie direct of via geboortedatum afleidbaar is.
 
@@ -142,7 +144,7 @@ function buildPitchTekst(k: {
   bijzonderheden: string;
 }): string {
   const naamRegel = k.leeftijd ? `${k.neepnaam} - ${k.leeftijd}` : k.neepnaam;
-  return `${naamRegel} – ${k.regio} – beschikbaar ${k.beschikbaarheid} – Salaris/tarief: ${k.salaris} (${k.type})
+  return `${naamRegel} – ${k.regio}${k.beschikbaarheid ? ` – beschikbaar ${k.beschikbaarheid}` : ""} – Salaris/tarief: ${k.salaris} (${k.type})
 
 Gewenste functie(s):
 ${k.functies.map((f) => `• ${f}`).join("\n")}

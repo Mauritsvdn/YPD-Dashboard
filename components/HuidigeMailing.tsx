@@ -4,6 +4,9 @@ import { useState, useRef, useEffect } from "react";
 import { Kandidaat, CATEGORIEEN } from "@/lib/types";
 import { generateMailchimpHtml, formatSalaris } from "@/lib/email-template";
 
+// De browser kapt geplakte tekst boven deze grens zonder melding af; vandaar ook de teller.
+const MAX_INTRO_TEKENS = 2000;
+
 interface Props {
   kandidaten: Kandidaat[];
   laden: boolean;
@@ -342,12 +345,18 @@ export default function HuidigeMailing({
             />
           </label>
           <label className="block">
-            <span className="text-sm font-semibold text-gray-700">Introductietekst</span>
+            <span className="flex items-baseline justify-between">
+              <span className="text-sm font-semibold text-gray-700">Introductietekst</span>
+              <span className={`text-xs ${introTekst.length >= MAX_INTRO_TEKENS ? "text-red-600 font-semibold" : "text-gray-400"}`}>
+                {introTekst.length} / {MAX_INTRO_TEKENS} tekens
+                {introTekst.length >= MAX_INTRO_TEKENS && " – tekst mogelijk afgekapt"}
+              </span>
+            </span>
             <textarea
               value={introTekst}
               onChange={(e) => onIntroTekstChange(e.target.value)}
-              rows={3}
-              maxLength={500}
+              rows={6}
+              maxLength={MAX_INTRO_TEKENS}
               placeholder="Tekst onder de header en boven de categorieën"
               className="mt-1.5 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y"
             />
@@ -473,7 +482,7 @@ export default function HuidigeMailing({
                   <span className="font-semibold text-gray-800">{k.neepnaam}{k.leeftijd ? ` - ${k.leeftijd}` : ""}</span>
                   <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">{k.categorie}</span>
                 </div>
-                <p className="text-xs text-gray-500">{k.regio} &bull; {k.beschikbaarheid} &bull; {formatSalaris(k.salaris)} ({k.type})</p>
+                <p className="text-xs text-gray-500">{[k.regio, k.beschikbaarheid, formatSalaris(k.salaris)].filter(Boolean).join(" • ")} ({k.type})</p>
                 {k.functies.length > 0 && (
                   <p className="text-xs text-gray-400 mt-1">{k.functies.join(", ")}</p>
                 )}
@@ -562,7 +571,6 @@ export default function HuidigeMailing({
                 <input
                   value={bewerken.beschikbaarheid}
                   onChange={(e) => updateBewerken({ beschikbaarheid: e.target.value })}
-                  required
                   className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
                 />
               </label>

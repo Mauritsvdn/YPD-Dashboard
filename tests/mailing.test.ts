@@ -237,3 +237,36 @@ describe("testmail en productiemail gebruiken identieke HTML", () => {
     assert.equal(calls.length, 0);
   });
 });
+
+describe("bevindingen uit de testmail van december 2026", () => {
+  const [basis] = maakKandidaten(1);
+  const metaRegel = (velden: Partial<typeof basis>) => {
+    const html = generateMailchimpHtml([{ ...basis, ...velden }], BASE);
+    return html
+      .match(/<p class="y-meta">(.*?)<\/p>/)![1]
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ");
+  };
+
+  test("introductietekst langer dan 500 tekens staat volledig in de mail", () => {
+    const intro = `${"Lange nieuwjaarswens. ".repeat(40)}Neem contact op met YPD.`;
+    assert.ok(intro.length > 500);
+    assert.ok(bouwMailing({ kandidaten: [basis], introTekst: intro }).html.includes(intro));
+  });
+
+  test("lege beschikbaarheid geeft geen los scheidingsteken en het salaris blijft volledig", () => {
+    const salaris =
+      "huidig salaris circa € 95.000 bruto per jaar inclusief 8% vakantiegeld + auto van de zaak, bespreekbaar";
+    assert.equal(
+      metaRegel({ regio: "Winterswijk", beschikbaarheid: "", salaris, type: "IN" }),
+      `Winterswijk · ${salaris} (IN)`
+    );
+  });
+
+  test("op aanvraag voor beide velden leest zonder herhaling", () => {
+    assert.equal(
+      metaRegel({ regio: "regio Salland", beschikbaarheid: "op aanvraag", salaris: "op aanvraag", type: "RH" }),
+      "regio Salland · op aanvraag · Salaris op aanvraag (RH)"
+    );
+  });
+});
