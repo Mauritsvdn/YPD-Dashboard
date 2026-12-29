@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { Kandidaat } from "@/lib/types";
+import type { Kandidaat } from "@/lib/types";
 
 // Haal alle actieve kandidaten op (nog niet verstuurd)
 export async function GET() {
@@ -48,25 +48,31 @@ export async function DELETE() {
   return NextResponse.json({ ok: true });
 }
 
-// Voeg een nieuwe kandidaat toe
+// Voeg één kandidaat of een hele lijst toe. Een lijst gaat in één insert: alles of niets.
 export async function POST(request: Request) {
-  const kandidaat: Kandidaat = await request.json();
+  const body: Kandidaat | Kandidaat[] = await request.json();
+  const kandidaten = Array.isArray(body) ? body : [body];
+  const nu = Date.now();
 
-  const { error } = await supabase.from("kandidaten").insert({
-    id: kandidaat.id,
-    neepnaam: kandidaat.neepnaam,
-    leeftijd: kandidaat.leeftijd ?? "",
-    regio: kandidaat.regio,
-    beschikbaarheid: kandidaat.beschikbaarheid,
-    salaris: kandidaat.salaris,
-    type: kandidaat.type,
-    functies: kandidaat.functies,
-    werkervaring: kandidaat.werkervaring,
-    opleidingen: kandidaat.opleidingen,
-    bijzonderheden: kandidaat.bijzonderheden,
-    categorie: kandidaat.categorie,
-    pitch_tekst: kandidaat.pitchTekst,
-  });
+  const { error } = await supabase.from("kandidaten").insert(
+    kandidaten.map((kandidaat, i) => ({
+      id: kandidaat.id,
+      neepnaam: kandidaat.neepnaam,
+      leeftijd: kandidaat.leeftijd ?? "",
+      regio: kandidaat.regio,
+      beschikbaarheid: kandidaat.beschikbaarheid,
+      salaris: kandidaat.salaris,
+      type: kandidaat.type,
+      functies: kandidaat.functies,
+      werkervaring: kandidaat.werkervaring,
+      opleidingen: kandidaat.opleidingen,
+      bijzonderheden: kandidaat.bijzonderheden,
+      categorie: kandidaat.categorie,
+      pitch_tekst: kandidaat.pitchTekst,
+      // GET sorteert op created_at; oplopend houdt de volgorde van het document vast.
+      created_at: new Date(nu + i).toISOString(),
+    }))
+  );
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

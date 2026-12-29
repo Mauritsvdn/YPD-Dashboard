@@ -12,16 +12,20 @@ import Gebruikers from "@/components/Gebruikers";
 type Tab = "kandidaat" | "mailing" | "aanvragen" | "beheer";
 type KandidaatModus = "bulk" | "handmatig";
 
+const STANDAARD_TITEL = "Selectie Beschikbare Professionals";
+const STANDAARD_INTRO =
+  "Een beknopte selectie van onlangs gesproken professionals van de afgelopen maand. Klik op een categorie om direct naar de profielen te gaan:";
+const OPSLAG_SLEUTEL = "ypd-mailing-teksten";
+
 export default function DashboardPage() {
   const [kandidaten, setKandidaten] = useState<Kandidaat[]>([]);
   const [laden, setLaden] = useState(true);
   const [actieveTab, setActieveTab] = useState<Tab>("kandidaat");
   const [kandidaatModus, setKandidaatModus] = useState<KandidaatModus>("bulk");
   const [bulkBezig, setBulkBezig] = useState(false);
-  const [mailingTitel, setMailingTitel] = useState("Selectie Beschikbare Professionals");
-  const [introTekst, setIntroTekst] = useState(
-    "Een beknopte selectie van onlangs gesproken professionals van de afgelopen maand. Klik op een categorie om direct naar de profielen te gaan:"
-  );
+  const [mailingTitel, setMailingTitel] = useState(STANDAARD_TITEL);
+  const [introTekst, setIntroTekst] = useState(STANDAARD_INTRO);
+  const [tekstenGeladen, setTekstenGeladen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -40,6 +44,28 @@ export default function DashboardPage() {
     laadKandidaten();
   }, []);
 
+  // Titel en intro bewaren in deze browser. Anders staan ze na verversen weer op de
+  // standaardtekst en gaat de mailing ongemerkt met de verkeerde intro de deur uit.
+  useEffect(() => {
+    try {
+      const bewaard = JSON.parse(localStorage.getItem(OPSLAG_SLEUTEL) ?? "null");
+      if (typeof bewaard?.mailingTitel === "string") setMailingTitel(bewaard.mailingTitel);
+      if (typeof bewaard?.introTekst === "string") setIntroTekst(bewaard.introTekst);
+    } catch {
+      console.warn("Bewaarde mailingteksten konden niet worden gelezen");
+    }
+    setTekstenGeladen(true);
+  }, []);
+
+  useEffect(() => {
+    if (!tekstenGeladen) return;
+    try {
+      localStorage.setItem(OPSLAG_SLEUTEL, JSON.stringify({ mailingTitel, introTekst }));
+    } catch {
+      console.warn("Mailingteksten konden niet worden bewaard");
+    }
+  }, [tekstenGeladen, mailingTitel, introTekst]);
+
   async function voegToe(k: Kandidaat) {
     const res = await fetch("/api/kandidaten", {
       method: "POST",
@@ -52,24 +78,20 @@ export default function DashboardPage() {
     }
   }
 
-  async function voegVeelToe(nieuweKandidaten: Kandidaat[]) {
+  async function voegVeelToe(nieuweKandidaten: Kandidaat[], introUitDocument: string) {
     setBulkBezig(true);
     try {
-      const resultaten = await Promise.all(
-        nieuweKandidaten.map((k) =>
-          fetch("/api/kandidaten", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(k),
-          })
-        )
-      );
-      const mislukt = resultaten.find((res) => !res.ok);
-      if (mislukt) {
-        const data = await mislukt.json().catch(() => ({}));
-        throw new Error(data.error || "Niet alle kandidaten konden worden opgeslagen");
+      const res = await fetch("/api/kandidaten", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nieuweKandidaten),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "De kandidaten konden niet worden opgeslagen");
       }
       setKandidaten((prev) => [...prev, ...nieuweKandidaten]);
+      if (introUitDocument) setIntroTekst(introUitDocument);
       setActieveTab("mailing");
     } finally {
       setBulkBezig(false);
@@ -94,6 +116,8 @@ export default function DashboardPage() {
 
   function onVerstuurd() {
     setKandidaten([]);
+    setMailingTitel(STANDAARD_TITEL);
+    setIntroTekst(STANDAARD_INTRO);
   }
 
   async function uitloggen() {

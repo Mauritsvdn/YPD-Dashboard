@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { leesDocument } from "@/lib/document-lezer";
 import { CATEGORIEEN } from "@/lib/types";
 
 export const maxDuration = 300; // Vercel Pro: max 5 minuten
-
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 async function parsePdf(buffer: Buffer): Promise<string> {
   const pdfParse = (await import("pdf-parse")).default;
@@ -12,10 +11,14 @@ async function parsePdf(buffer: Buffer): Promise<string> {
   return data.text;
 }
 
-async function parseDocx(buffer: Buffer): Promise<string> {
+async function parseDocx(buffer: Buffer): Promise<{ tekst: string; html: string }> {
   const mammoth = await import("mammoth");
-  const result = await mammoth.extractRawText({ buffer });
-  return result.value;
+  const [tekst, html] = await Promise.all([
+    mammoth.extractRawText({ buffer }),
+    // HTML behoudt regeleinden en koppen; die heeft de vaste lezer nodig.
+    mammoth.convertToHtml({ buffer }),
+  ]);
+  return { tekst: tekst.value, html: html.value };
 }
 
 // Eén kandidaat zoals Claude die teruggeeft (vóór het toevoegen van pitchTekst).
@@ -96,6 +99,7 @@ async function extractKandidaten(batchTekst: string): Promise<RuweKandidaat[]> {
   // Streamen i.p.v. één request: bij een grote JSON-respons (veel kandidaten)
   // voorkomt dit HTTP-timeouts. Haiku 4.5 ondersteunt tot 64K outputtokens;
   // 32K geeft ruim budget zodat de array nooit middenin wordt afgekapt.
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const stream = client.messages.stream({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 32000,
@@ -175,7 +179,21 @@ export async function POST(request: Request) {
     if (naam.endsWith(".pdf")) {
       documentTekst = await parsePdf(buffer);
     } else if (naam.endsWith(".docx") || naam.endsWith(".doc")) {
-      documentTekst = await parseDocx(buffer);
+      const { tekst, html } = await parseDocx(buffer);
+      documentTekst = tekst;
+
+      // Het vaste maanddocument wordt letterlijk overgenomen. Alleen bij een andere opbouw
+      // gaat de tekst hieronder alsnog naar de AI.
+      const gelezen = leesDocument(html);
+      if (gelezen) {
+        return NextResponse.json({
+          methode: "letterlijk",
+          kandidaten: gelezen.kandidaten.map((k) => ({ ...k, pitchTekst: buildPitchTekst(k) })),
+          aantal: gelezen.kandidaten.length,
+          introTekst: gelezen.introTekst,
+          waarschuwingen: gelezen.waarschuwingen,
+        });
+      }
     } else {
       return NextResponse.json({ error: "Alleen PDF of DOCX bestanden zijn toegestaan" }, { status: 400 });
     }
@@ -216,7 +234,15 @@ export async function POST(request: Request) {
       pitchTekst: buildPitchTekst(k),
     }));
 
-    return NextResponse.json({ kandidaten: resultaat, aantal: resultaat.length });
+    return NextResponse.json({
+      methode: "ai",
+      kandidaten: resultaat,
+      aantal: resultaat.length,
+      introTekst: "",
+      waarschuwingen: [
+        "Dit document heeft niet de vaste opbouw en is daarom door AI uitgelezen. Controleer alle profielen en vul de introductietekst zelf in.",
+      ],
+    });
   } catch (err) {
     console.error("generate-pitches-bulk fout:", err);
     const bericht = err instanceof Error ? err.message : "Fout bij verwerken document";

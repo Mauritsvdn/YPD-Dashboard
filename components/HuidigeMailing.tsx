@@ -552,7 +552,7 @@ export default function HuidigeMailing({
                   onChange={(e) => updateBewerken({ categorie: e.target.value })}
                   className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
                 >
-                  {CATEGORIEEN.map((categorie) => (
+                  {Array.from(new Set<string>([...CATEGORIEEN, bewerken.categorie])).filter(Boolean).map((categorie) => (
                     <option key={categorie} value={categorie}>{categorie}</option>
                   ))}
                 </select>
