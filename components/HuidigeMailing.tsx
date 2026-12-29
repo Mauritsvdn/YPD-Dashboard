@@ -185,7 +185,7 @@ export default function HuidigeMailing({
 
   async function verstuurMailing() {
     const doelgroep = audience
-      ? `de audience "${audience.naam}" (${audience.aantal} subscribers)`
+      ? `de lijst "${audience.naam}" (${audience.aantal} ontvangers)`
       : "de hele lijst";
     if (!confirm(`Weet je zeker dat je de mailing naar ${doelgroep} wilt versturen?`)) return;
     setVersturen(true);
@@ -392,17 +392,24 @@ export default function HuidigeMailing({
 
       {/* Audience-check: naar wie gaat de mailing */}
       {!laden && kandidaten.length > 0 && audience && (
-        <div className="mb-5 flex items-center gap-2 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm">
-          <span aria-hidden>📋</span>
-          <span className="text-gray-600">Verstuurt naar audience</span>
-          <span className="font-semibold text-gray-800">{audience.naam}</span>
+        <div className="mb-5 flex flex-wrap items-center gap-2 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm">
+          {/* Niet tijdens of na een mislukte poging: dan kan de mailing toch verstuurd zijn. */}
+          {!versturen && !fout && (
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
+              Nog niet verstuurd
+            </span>
+          )}
+          <span className="text-gray-600">
+            Gaat na &lsquo;Verstuur naar lijst&rsquo; naar:{" "}
+            <span className="font-semibold text-gray-800">{audience.naam}</span>
+          </span>
           <span className="ml-auto flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 font-semibold">
               {kandidaten.length} profiel{kandidaten.length !== 1 ? "en" : ""}
             </span>
             <span aria-hidden className="text-gray-400">→</span>
             <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-semibold">
-              {audience.aantal} subscribers
+              {audience.aantal} ontvangers
             </span>
           </span>
         </div>
