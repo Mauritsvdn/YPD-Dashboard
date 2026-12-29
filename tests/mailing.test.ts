@@ -107,10 +107,11 @@ describe("kritieke opmaak staat inline", () => {
     }
   });
 
-  test("meer dan vier rubrieken staan onder elkaar, zonder losse streepjes", () => {
+  test("meer dan vier rubrieken staan in twee kolommen, zonder losse streepjes", () => {
     assert.ok(categorieen.size > 4);
     assert.doesNotMatch(body, /<span class="y-nav-sep"/);
-    assert.equal((body.match(/<\/a><br><a [^>]*class="y-nav"/g) ?? []).length, categorieen.size - 1);
+    assert.equal((body.match(/<td width="50%"[^>]*><a [^>]*class="y-nav"/g) ?? []).length, categorieen.size);
+    assert.ok(tagsMetClass(body, "y-nav").every((l) => /white-space:normal/.test(attr(l, "style") ?? "")));
   });
 
   test("navigatie verwijst in de echte mail naar de browserversie, in de preview naar interne anchors", () => {
