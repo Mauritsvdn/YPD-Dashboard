@@ -49,10 +49,15 @@ export async function DELETE() {
 }
 
 // Voeg één kandidaat of een hele lijst toe. Een lijst gaat in één insert: alles of niets.
+// Met ?vervang=1 komt de lijst in de plaats van alles wat nu in de mailing staat.
 export async function POST(request: Request) {
   const body: Kandidaat | Kandidaat[] = await request.json();
   const kandidaten = Array.isArray(body) ? body : [body];
   const nu = Date.now();
+  const vervang = new URL(request.url).searchParams.get("vervang") === "1";
+  if (vervang && kandidaten.length === 0) {
+    return NextResponse.json({ error: "Geen kandidaten om de mailing mee te vervangen" }, { status: 400 });
+  }
 
   const { error } = await supabase.from("kandidaten").insert(
     kandidaten.map((kandidaat, i) => ({
@@ -78,5 +83,39 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  if (vervang) {
+    const probleem = await verwijderOude(kandidaten.map((k) => k.id));
+    if (probleem) return NextResponse.json({ error: probleem }, { status: 500 });
+  }
+
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Verwijdert alle actieve kandidaten behalve de zojuist opgeslagen lijst. Pas ná het opslaan,
+ * zodat de mailing nooit leeg achterblijft. Geeft een foutmelding terug, of null als het lukte.
+ */
+async function verwijderOude(nieuweIds: string[]): Promise<string | null> {
+  const nieuw = `(${nieuweIds.map((id) => `"${id}"`).join(",")})`;
+  const { error } = await supabase
+    .from("kandidaten")
+    .delete()
+    .is("verstuurd_op", null)
+    .not("id", "in", nieuw);
+  if (!error) return null;
+  console.error("Oude kandidaten verwijderen mislukt:", error);
+
+  // Het antwoord kan verloren zijn gegaan terwijl het verwijderen wel lukte. Haal de nieuwe
+  // lijst daarom alleen weg als vaststaat dat de oude er nog is.
+  const { data: oude, error: leesFout } = await supabase
+    .from("kandidaten")
+    .select("id")
+    .is("verstuurd_op", null)
+    .not("id", "in", nieuw);
+  if (!leesFout && oude.length === 0) return null;
+  if (!leesFout) {
+    const { error: herstelFout } = await supabase.from("kandidaten").delete().in("id", nieuweIds);
+    if (!herstelFout) return "Vervangen is mislukt. De oude mailing staat er nog; probeer het opnieuw.";
+  }
+  return "Vervangen is maar deels gelukt: de oude en nieuwe kandidaten staan mogelijk allebei in de mailing. Ververs de pagina en controleer de lijst voordat je verstuurt.";
 }

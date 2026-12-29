@@ -78,10 +78,10 @@ export default function DashboardPage() {
     }
   }
 
-  async function voegVeelToe(nieuweKandidaten: Kandidaat[], introUitDocument: string) {
+  async function voegVeelToe(nieuweKandidaten: Kandidaat[], introUitDocument: string, vervang: boolean) {
     setBulkBezig(true);
     try {
-      const res = await fetch("/api/kandidaten", {
+      const res = await fetch(`/api/kandidaten${vervang ? "?vervang=1" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(nieuweKandidaten),
@@ -90,7 +90,7 @@ export default function DashboardPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "De kandidaten konden niet worden opgeslagen");
       }
-      setKandidaten((prev) => [...prev, ...nieuweKandidaten]);
+      setKandidaten((prev) => (vervang ? nieuweKandidaten : [...prev, ...nieuweKandidaten]));
       if (introUitDocument) setIntroTekst(introUitDocument);
       setActieveTab("mailing");
     } finally {

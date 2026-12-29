@@ -148,7 +148,8 @@ function buildPitchTekst(k: {
   bijzonderheden: string;
 }): string {
   const naamRegel = k.leeftijd ? `${k.neepnaam} - ${k.leeftijd}` : k.neepnaam;
-  return `${naamRegel} – ${k.regio}${k.beschikbaarheid ? ` – beschikbaar ${k.beschikbaarheid}` : ""} – Salaris/tarief: ${k.salaris} (${k.type})
+  const beschikbaar = /beschikbaar/i.test(k.beschikbaarheid) ? k.beschikbaarheid : `beschikbaar ${k.beschikbaarheid}`;
+  return `${naamRegel} – ${k.regio}${k.beschikbaarheid ? ` – ${beschikbaar}` : ""} – Salaris/tarief: ${k.salaris} (${k.type})
 
 Gewenste functie(s):
 ${k.functies.map((f) => `• ${f}`).join("\n")}

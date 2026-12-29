@@ -5,7 +5,7 @@ import { Kandidaat, CATEGORIEEN } from "@/lib/types";
 import { nanoid } from "@/lib/nanoid";
 
 interface Props {
-  onToevoegen: (kandidaten: Kandidaat[], introTekst: string) => void | Promise<void>;
+  onToevoegen: (kandidaten: Kandidaat[], introTekst: string, vervang: boolean) => void | Promise<void>;
   // Kandidaten die al in de mailing staan — gebruikt om dubbele bij heruploaden
   // te markeren (niet meer automatisch over te slaan).
   bestaande: Kandidaat[];
@@ -52,6 +52,7 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
   const [kandidaten, setKandidaten] = useState<ReviewKandidaat[]>([]);
   const [introTekst, setIntroTekst] = useState("");
   const [waarschuwingen, setWaarschuwingen] = useState<string[]>([]);
+  const [letterlijk, setLetterlijk] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Blokkeer browser-navigatie terwijl verwerking bezig is
@@ -97,6 +98,7 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
       setKandidaten(reviewKandidaten);
       setIntroTekst(data.introTekst ?? "");
       setWaarschuwingen(data.waarschuwingen ?? []);
+      setLetterlijk(data.methode === "letterlijk");
       setStatus("review");
     } catch (err) {
       setFout(err instanceof Error ? err.message : "Er is een fout opgetreden.");
@@ -104,11 +106,20 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
     }
   }
 
-  async function voegGecontroleerdeKandidatenToe() {
+  async function voegGecontroleerdeKandidatenToe(vervang: boolean) {
+    if (
+      vervang &&
+      !window.confirm(
+        `De ${bestaande.length} kandidaten die nu in de mailing staan, worden vervangen door de ${kandidaten.length} uit dit document. Doorgaan?`
+      )
+    ) {
+      return;
+    }
+
     // Alleen kandidaten die de recruiter wil behouden gaan mee; de review-markering
     // (duplicaat/behouden) wordt weer verwijderd zodat een schone Kandidaat overblijft.
     const opgeschoond: Kandidaat[] = kandidaten
-      .filter((k) => k.behouden)
+      .filter((k) => vervang || k.behouden)
       .map(({ duplicaat: _duplicaat, behouden: _behouden, ...k }) => ({
         ...k,
         leeftijd: (k.leeftijd ?? "").trim(),
@@ -122,7 +133,7 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
     setStatus("opslaan");
     setFout("");
     try {
-      await onToevoegen(opgeschoond, introTekst);
+      await onToevoegen(opgeschoond, introTekst, vervang);
       const categorieen = Array.from(new Set(opgeschoond.map((k) => k.categorie)));
       setResultaat({ aantal: opgeschoond.length, categorieen });
       setStatus("klaar");
@@ -154,6 +165,20 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
   const aantalGevonden = kandidaten.length;
   const aantalDuplicaten = kandidaten.filter((k) => k.duplicaat).length;
   const aantalTeVoegen = kandidaten.filter((k) => k.behouden).length;
+
+  // Boven- en onderaan de controlelijst, zodat je niet langs alle profielen hoeft te scrollen.
+  const vervangKnop = bestaande.length > 0 && (
+    <button
+      onClick={() => voegGecontroleerdeKandidatenToe(true)}
+      disabled={aantalGevonden === 0 || status === "opslaan"}
+      className="w-full py-3 rounded-xl text-white font-semibold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+      style={{ background: "linear-gradient(90deg, #7B3FA0, #E8547A)" }}
+    >
+      {status === "opslaan"
+        ? "Bezig met opslaan..."
+        : `Vervang huidige mailing door deze ${aantalGevonden} ${aantalGevonden !== 1 ? "kandidaten" : "kandidaat"}`}
+    </button>
+  );
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -238,8 +263,8 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
               <p className="text-sm text-gray-500 mt-0.5">
                 {aantalGevonden} {aantalGevonden !== 1 ? "kandidaten" : "kandidaat"} gevonden.
                 {aantalDuplicaten > 0 && (
-                  <> {aantalDuplicaten} stond{aantalDuplicaten !== 1 ? "en" : ""} al in een vorige mailing — zet hieronder zelf de toggle om als je {aantalDuplicaten !== 1 ? "die" : "die"} opnieuw wilt meesturen.</>
-                )} {aantalTeVoegen} word{aantalTeVoegen !== 1 ? "en" : "t"} toegevoegd.
+                  <> {aantalDuplicaten} {aantalDuplicaten !== 1 ? "staan" : "staat"} al in de huidige mailing.</>
+                )}
               </p>
             </div>
             <button
@@ -274,22 +299,20 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
             </div>
           )}
 
+          {kandidaten.length > 0 && vervangKnop}
+
           {kandidaten.length === 0 ? (
             <div className="px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm">
               Er staan geen kandidaten meer in de controlelijst.
             </div>
           ) : (
             kandidaten.map((k, index) => {
-              const waarschuwingen = missendeVelden(k);
-              const overgeslagenDuplicaat = k.duplicaat && !k.behouden;
+              // Wat in het document zelf ontbreekt, staat al in de melding bovenaan.
+              const waarschuwingen = letterlijk ? [] : missendeVelden(k);
               return (
                 <div
                   key={k.id}
-                  className={`border rounded-xl p-4 transition ${
-                    overgeslagenDuplicaat
-                      ? "border-gray-200 bg-gray-100/70 opacity-70"
-                      : "border-gray-100 bg-gray-50/60"
-                  }`}
+                  className="border rounded-xl p-4 transition border-gray-100 bg-gray-50/60"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
                     <div>
@@ -297,11 +320,12 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
                       <h4 className="font-bold text-gray-800 mt-0.5">{k.neepnaam || "Naam ontbreekt"}</h4>
                       {k.duplicaat && (
                         <span className="inline-block mt-1.5 text-xs font-semibold text-amber-700 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full">
-                          Stond ook in vorige mailing
+                          Staat al in de huidige mailing
                         </span>
                       )}
                     </div>
-                    {k.duplicaat ? (
+                    <div className="self-start flex flex-col sm:items-end gap-2">
+                      {k.duplicaat && (
                       <label className="self-start inline-flex items-center gap-2 cursor-pointer select-none">
                         <input
                           type="checkbox"
@@ -310,20 +334,17 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
                           className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-400"
                         />
                         <span className="text-xs font-semibold text-gray-700">
-                          Toevoegen aan deze mailing
-                          <span className={`ml-1.5 font-bold ${k.behouden ? "text-green-600" : "text-gray-400"}`}>
-                            {k.behouden ? "wél meegestuurd" : "niet meegestuurd"}
-                          </span>
+                          Toevoegen naast de versie die er al staat
                         </span>
                       </label>
-                    ) : (
+                      )}
                       <button
                         onClick={() => verwijderKandidaat(k.id)}
                         className="self-start text-xs text-red-400 hover:text-red-600 font-medium transition"
                       >
                         Verwijder uit import
                       </button>
-                    )}
+                    </div>
                   </div>
 
                   {waarschuwingen.length > 0 && (
@@ -448,16 +469,23 @@ export default function BulkImport({ onToevoegen, bestaande }: Props) {
             })
           )}
 
-          <button
-            onClick={voegGecontroleerdeKandidatenToe}
-            disabled={aantalTeVoegen === 0 || status === "opslaan"}
-            className="w-full py-3 rounded-xl text-white font-semibold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: "linear-gradient(90deg, #7B3FA0, #E8547A)" }}
-          >
-            {status === "opslaan"
-              ? "Kandidaten toevoegen..."
-              : `Voeg ${aantalTeVoegen} ${aantalTeVoegen !== 1 ? "kandidaten" : "kandidaat"} toe aan mailing`}
-          </button>
+          {vervangKnop}
+          {(bestaande.length === 0 || aantalTeVoegen > 0) && (
+            <button
+              onClick={() => voegGecontroleerdeKandidatenToe(false)}
+              disabled={aantalTeVoegen === 0 || status === "opslaan"}
+              className={`w-full py-3 rounded-xl font-semibold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                bestaande.length > 0 ? "border border-purple-200 text-purple-700 hover:bg-purple-50" : "text-white"
+              }`}
+              style={bestaande.length > 0 ? undefined : { background: "linear-gradient(90deg, #7B3FA0, #E8547A)" }}
+            >
+              {status === "opslaan"
+                ? "Bezig met opslaan..."
+                : bestaande.length > 0
+                  ? `Of voeg ${aantalTeVoegen} ${aantalTeVoegen !== 1 ? "kandidaten" : "kandidaat"} toe aan de ${bestaande.length} die er al staan`
+                  : `Voeg ${aantalTeVoegen} ${aantalTeVoegen !== 1 ? "kandidaten" : "kandidaat"} toe aan mailing`}
+            </button>
+          )}
         </div>
       )}
 
