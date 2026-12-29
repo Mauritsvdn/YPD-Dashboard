@@ -107,10 +107,14 @@ describe("kritieke opmaak staat inline", () => {
     }
   });
 
-  test("meer dan vier rubrieken staan in twee kolommen, zonder losse streepjes", () => {
+  test("meer dan vier rubrieken staan in een lijst met het aantal rechts", () => {
     assert.ok(categorieen.size > 4);
     assert.doesNotMatch(body, /<span class="y-nav-sep"/);
-    assert.equal((body.match(/<td width="50%"[^>]*><a [^>]*class="y-nav"/g) ?? []).length, categorieen.size);
+    const aantallen = [...body.matchAll(/<td [^>]*><a [^>]*class="y-nav"[^>]*>[^<]*<\/a><\/td><td align="right"[^>]*>(\d+) professionals?<\/td>/g)];
+    assert.deepEqual(
+      aantallen.map((m) => Number(m[1])),
+      [...categorieen].map((c) => kandidaten.filter((k) => k.categorie === c).length)
+    );
     assert.ok(tagsMetClass(body, "y-nav").every((l) => /white-space:normal/.test(attr(l, "style") ?? "")));
   });
 
