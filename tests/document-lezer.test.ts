@@ -24,7 +24,8 @@ const kop = p(
   "Fijn nieuwjaar in 2027.<br /><br />Hartelijke groet,<br />Mascha &amp; Team YPD",
   "Een selectie van professionals.",
   "Finance en ERP   3 ",
-  "Nieuwe rubriek   3 "
+  "Nieuwe rubriek   3 ",
+  "Op zoek naar versterking?"
 );
 const document = () =>
   kop +
@@ -72,7 +73,7 @@ describe("maanddocument letterlijk uitlezen", () => {
   test("introductietekst met regeleinden, zonder titel en inhoudsopgave", () => {
     assert.equal(
       gelezen.introTekst,
-      "Fijn nieuwjaar in 2027.\n\nHartelijke groet,\nMascha & Team YPD\n\nEen selectie van professionals.\n\nKlik op een categorie om direct naar de profielen te gaan:"
+      "Fijn nieuwjaar in 2027.\n\nHartelijke groet,\nMascha & Team YPD\n\nEen selectie van professionals.\n\nKlik op een categorie om direct naar de profielen te gaan:\n\nOp zoek naar versterking?"
     );
   });
 

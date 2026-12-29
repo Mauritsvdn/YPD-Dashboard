@@ -2,7 +2,7 @@
 // Mailchimp en Supabase worden volledig gemockt: er gaat niets naar een echte lijst.
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { generateMailchimpHtml } from "../lib/email-template";
+import { generateMailchimpHtml, NAVIGATIE_ZIN } from "../lib/email-template";
 import { bouwMailing, grootteWaarschuwing, MAX_MAILING_BYTES } from "../lib/mailing";
 import { maakKandidaten } from "./fixtures";
 
@@ -97,12 +97,20 @@ describe("kritieke opmaak staat inline", () => {
   });
 
   test("navigatie-scheidingsteken heeft inline kleur en een breekbare spatie", () => {
-    const seps = body.match(/<span class="y-nav-sep"[^>]*>[^<]*<\/span>/g) ?? [];
-    assert.equal(seps.length, categorieen.size - 1);
+    const vier = [...categorieen].slice(0, 4);
+    const paar = generateMailchimpHtml(kandidaten.filter((k) => vier.includes(k.categorie)), BASE, "november 2026");
+    const seps = paar.match(/<span class="y-nav-sep"[^>]*>[^<]*<\/span>/g) ?? [];
+    assert.equal(seps.length, vier.length - 1);
     for (const sep of seps) {
       assert.match(sep, /style="color:#dddddd/);
       assert.match(sep, /&nbsp;\| <\/span>$/);
     }
+  });
+
+  test("meer dan vier rubrieken staan onder elkaar, zonder losse streepjes", () => {
+    assert.ok(categorieen.size > 4);
+    assert.doesNotMatch(body, /<span class="y-nav-sep"/);
+    assert.equal((body.match(/<\/a><br><a [^>]*class="y-nav"/g) ?? []).length, categorieen.size - 1);
   });
 
   test("navigatie verwijst in de echte mail naar de browserversie, in de preview naar interne anchors", () => {
@@ -252,6 +260,20 @@ describe("bevindingen uit de testmail van december 2026", () => {
     const intro = `${"Lange nieuwjaarswens. ".repeat(40)}Neem contact op met YPD.`;
     assert.ok(intro.length > 500);
     assert.ok(bouwMailing({ kandidaten: [basis], introTekst: intro }).html.includes(intro));
+  });
+
+  test("introductie uit het document: groet, maillink, dienstenregel en tekst onder de rubrieken", () => {
+    const intro = [
+      "Fijn 2027 <b>.", "Hartelijke groet,\nTeam YPD", "Vragen? Mail test@example.invalid.",
+      "SEARCH | HR & ADVIES", NAVIGATIE_ZIN, "Op zoek naar versterking?",
+    ].join("\n\n");
+    const { html } = bouwMailing({ kandidaten: [basis], introTekst: intro });
+    assert.ok(html.includes("Fijn 2027 &lt;b&gt;."));
+    assert.match(html, /border-bottom:1px solid #ece0f5;">Hartelijke groet,<br>Team YPD<\/p>/);
+    assert.match(html, /<a href="mailto:test@example\.invalid"[^>]*>test@example\.invalid<\/a>\./);
+    assert.match(html, /font-weight:700[^>]*text-align:center[^>]*>SEARCH \| HR &amp; ADVIES<\/p>/);
+    const plek = [NAVIGATIE_ZIN, 'class="y-nav"', "Op zoek naar versterking?"].map((t) => html.indexOf(t));
+    assert.ok(plek[0] > 0 && plek[0] < plek[1] && plek[1] < plek[2], String(plek));
   });
 
   test("lege beschikbaarheid geeft geen los scheidingsteken en het salaris blijft volledig", () => {

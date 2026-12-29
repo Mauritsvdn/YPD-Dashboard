@@ -1,3 +1,4 @@
+import { NAVIGATIE_ZIN } from "./email-template";
 // Leest het maandelijkse Word-document letterlijk uit, zonder AI. Het document heeft een vaste
 // opbouw: rubriekkop, dan per professional een profielregel ("Naam – 56 jaar – regio – … (RH)")
 // met vier vaste kopjes. Wijkt een document daarvan af, dan geeft de lezer null terug.
@@ -22,7 +23,6 @@ export interface GelezenDocument {
   waarschuwingen: string[];
 }
 
-const NAVIGATIE_ZIN = "Klik op een categorie om direct naar de profielen te gaan:";
 
 const PROFIELREGEL = /^(\S[^–—]{0,60}?)\s+[–—-]\s+(.+?)\s*\(([A-Za-z]{2,4})\)$/;
 const KOPJE = /^(Gewenste functie(?:\(s\)|s)?|Relevante werkervaring|Relevante opleiding(?:\(en\)|en)?|Bijzonderheden)(?:\s*:\s*|\s+(?=\S)|$)/i;
@@ -186,16 +186,24 @@ export function leesDocument(html: string): GelezenDocument | null {
   };
 }
 
-/** Alles boven de eerste rubriek, zonder documenttitel en inhoudsopgave. */
+/**
+ * Alles boven de eerste rubriek, zonder documenttitel. Op de plek van de inhoudsopgave komt de
+ * navigatiezin; de mail zet daar de rubrieklinks neer.
+ */
 function introMetNavigatie(regels: string[], aantallen: Map<string, number>): string {
-  const schoon = regels.filter((regel) => !aantallen.has(regel.match(TELREGEL)?.[1] ?? ""));
-  const titel = schoon.findIndex(Boolean);
-  const tekst = schoon
-    .slice(titel + 1)
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return tekst ? `${tekst}\n\n${NAVIGATIE_ZIN}` : "";
+  const isTelregel = (regel: string) => aantallen.has(regel.match(TELREGEL)?.[1] ?? "");
+  const inhoud = regels.slice(regels.findIndex(Boolean) + 1);
+  const eerste = inhoud.findIndex(isTelregel);
+  const plek = eerste === -1 ? inhoud.length : eerste;
+  const tekst = (deel: string[]) =>
+    deel
+      .filter((regel) => !isTelregel(regel))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  const boven = tekst(inhoud.slice(0, plek));
+  const onder = tekst(inhoud.slice(plek));
+  return boven || onder ? [boven, NAVIGATIE_ZIN, onder].filter(Boolean).join("\n\n") : "";
 }
 
 function controleer(
