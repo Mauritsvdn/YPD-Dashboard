@@ -8,6 +8,10 @@ export interface Campagne {
   id: string;
   status: "save" | "sending" | "sent";
   html?: string;
+  list_id?: string;
+  send_time?: string;
+  emails_sent?: number;
+  settings?: { subject_line: string };
 }
 
 export class Nepdiensten {
@@ -21,7 +25,7 @@ export class Nepdiensten {
 
   /** Verstoringen per stap; een ingreep die undefined teruggeeft laat de stap normaal verlopen. */
   bij: Partial<
-    Record<"claim" | "vrijgave" | "cvInsert" | "aanmaken" | "inhoud" | "verzenden" | "status" | "mail", Ingreep>
+    Record<"claim" | "vrijgave" | "cvInsert" | "aanmaken" | "inhoud" | "verzenden" | "status" | "lijst" | "mail", Ingreep>
   > = {};
 
   private echteFetch = globalThis.fetch;
@@ -85,6 +89,16 @@ export class Nepdiensten {
           const campagne: Campagne = { id: `camp-${this.campagnes.size + 1}`, status: "save" };
           this.campagnes.set(campagne.id, campagne);
           return { status: 200, body: campagne };
+        });
+      }
+      if (!id && method === "GET") {
+        return stap("lijst", () => {
+          const zoek = url.searchParams;
+          const campaigns = [...this.campagnes.values()]
+            .filter((c) => c.status === zoek.get("status") && c.list_id === zoek.get("list_id"))
+            .sort((a, b) => (b.send_time ?? "").localeCompare(a.send_time ?? ""))
+            .slice(0, Number(zoek.get("count")));
+          return { status: 200, body: { campaigns } };
         });
       }
       const campagne = this.campagnes.get(id ?? "");

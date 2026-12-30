@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Kandidaat, CATEGORIEEN } from "@/lib/types";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Kandidaat, LaatsteMailing, CATEGORIEEN } from "@/lib/types";
 import { generateMailchimpHtml, formatSalaris } from "@/lib/email-template";
 
 // De browser kapt geplakte tekst boven deze grens zonder melding af; vandaar ook de teller.
@@ -40,6 +40,15 @@ const legeKandidaat: Kandidaat = {
   categorie: CATEGORIEEN[0],
   pitchTekst: "",
 };
+
+/** Bijvoorbeeld "op 29 december 2026 om 22:45", altijd in Nederlandse tijd. */
+function opTijdstip(tijdstip: string | null) {
+  if (!tijdstip) return "";
+  const datum = new Date(tijdstip);
+  const dag = datum.toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" });
+  const tijd = datum.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
+  return ` op ${dag} om ${tijd}`;
+}
 
 function regelsNaarArray(waarde: string) {
   return waarde.split("\n");
@@ -94,6 +103,26 @@ export default function HuidigeMailing({
       actief = false;
     };
   }, []);
+
+  // Volgens Mailchimp: undefined = nog aan het laden, null = nog nooit iets verstuurd.
+  const [laatste, setLaatste] = useState<LaatsteMailing | null | "onbekend" | undefined>(undefined);
+  const haalLaatste = useCallback(
+    () =>
+      fetch("/api/laatste-mailing")
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((data: { mailing: LaatsteMailing | null }) => setLaatste(data.mailing))
+        .catch(() => setLaatste("onbekend")),
+    []
+  );
+  useEffect(() => {
+    haalLaatste();
+  }, [haalLaatste]);
+
+  const onderwerp = `${mailingTitel.trim() || "Selectie Beschikbare Professionals"} ${maandJaar}`;
+  const alVerstuurd =
+    laatste && laatste !== "onbekend" && laatste.onderwerp.trim().toLowerCase() === onderwerp.toLowerCase()
+      ? laatste
+      : null;
 
   const previewRef = useRef<HTMLDivElement>(null);
   const previewBoxRef = useRef<HTMLDivElement>(null);
@@ -187,7 +216,12 @@ export default function HuidigeMailing({
     const doelgroep = audience
       ? `de lijst "${audience.naam}" (${audience.aantal} ontvangers)`
       : "de hele lijst";
-    if (!confirm(`Weet je zeker dat je de mailing naar ${doelgroep} wilt versturen?`)) return;
+    const waarschuwing = alVerstuurd
+      ? `LET OP: een mailing met het onderwerp "${onderwerp}" ${alVerstuurd.bezig ? "wordt nu al verstuurd" : `is al verstuurd${opTijdstip(alVerstuurd.tijdstip)}`}. Ontvangers krijgen hem dan dubbel.\n\n`
+      : laatste === "onbekend"
+        ? "LET OP: het is niet gelukt om te controleren of deze mailing al is verstuurd. Kijk dat eerst na in Mailchimp.\n\n"
+        : "";
+    if (!confirm(`${waarschuwing}Weet je zeker dat je de mailing naar ${doelgroep} wilt versturen?`)) return;
     setVersturen(true);
     setFout("");
     setBericht("");
@@ -211,6 +245,7 @@ export default function HuidigeMailing({
       setFout(err instanceof Error ? err.message : "Fout bij versturen");
     } finally {
       setVersturen(false);
+      haalLaatste();
     }
   }
 
@@ -330,6 +365,28 @@ export default function HuidigeMailing({
         )}
       </div>
 
+      {/* Ook zichtbaar als de lijst leeg is: juist dan is de vraag of er is verstuurd. */}
+      {laatste !== undefined && (
+        <p
+          className={`mb-5 px-4 py-2.5 rounded-xl border text-sm ${
+            laatste === "onbekend" ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-gray-50 border-gray-200 text-gray-600"
+          }`}
+        >
+          {laatste === "onbekend" ? (
+            "Status van de laatste mailing kon niet worden opgehaald. Controleer in Mailchimp of er al is verstuurd."
+          ) : laatste === null ? (
+            "Laatste mailing: er is nog niets naar deze lijst verstuurd."
+          ) : (
+            <>
+              Laatste mailing: <span className="font-semibold text-gray-800">{laatste.onderwerp}</span>{" "}
+              {laatste.bezig
+                ? "wordt nu verstuurd."
+                : `is verstuurd${opTijdstip(laatste.tijdstip)} naar ${laatste.aantal} ontvangers.`}
+            </>
+          )}
+        </p>
+      )}
+
       {/* Titel + maand/jaar voor onderwerpregel en mailheader */}
       {!laden && kandidaten.length > 0 && (
         <div className="mb-5 space-y-3 px-4 py-3 bg-purple-50/50 border border-purple-100 rounded-xl">
@@ -383,7 +440,7 @@ export default function HuidigeMailing({
             <span className="text-xs text-gray-500 ml-auto">
               Onderwerp:{" "}
               <span className="font-medium text-gray-700">
-                {(mailingTitel.trim() || "Selectie Beschikbare Professionals")} {maandJaar}
+                {onderwerp}
               </span>
             </span>
           </div>
@@ -394,11 +451,17 @@ export default function HuidigeMailing({
       {!laden && kandidaten.length > 0 && audience && (
         <div className="mb-5 flex flex-wrap items-center gap-2 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm">
           {/* Niet tijdens of na een mislukte poging: dan kan de mailing toch verstuurd zijn. */}
-          {!versturen && !fout && (
+          {!versturen && alVerstuurd ? (
+            <span className="px-2.5 py-0.5 rounded-xl bg-red-100 text-red-800 font-semibold">
+              {alVerstuurd.bezig
+                ? "Een mailing met dit onderwerp wordt nu verstuurd"
+                : `Een mailing met dit onderwerp is al verstuurd${opTijdstip(alVerstuurd.tijdstip)}`}
+            </span>
+          ) : !versturen && !fout && laatste !== undefined && laatste !== "onbekend" ? (
             <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
               Nog niet verstuurd
             </span>
-          )}
+          ) : null}
           <span className="text-gray-600">
             Gaat na &lsquo;Verstuur naar lijst&rsquo; naar:{" "}
             <span className="font-semibold text-gray-800">{audience.naam}</span>

@@ -23,6 +23,15 @@ export interface CvRequest {
   created_at: string;
 }
 
+/** De laatste mailing die volgens Mailchimp naar de lijst is gegaan. */
+export interface LaatsteMailing {
+  onderwerp: string;
+  /** Mailchimp is nog bezig met versturen. */
+  bezig: boolean;
+  tijdstip: string | null;
+  aantal: number;
+}
+
 export const CATEGORIEEN = [
   // Rubrieken uit het document van december 2026
   "Management en directie",
